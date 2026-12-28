@@ -25,7 +25,7 @@ The installer downloads locked npm dependencies (including the Tree-sitter runti
 
 ## Claude Code
 
-Install and sign in to Claude Code separately. From a project directory, choose one:
+Install and sign in to Claude Code separately. The official mod integration requires Claude Code 2.1.287 or later. From a project directory, choose one:
 
 ```sh
 claude-map                        # new conversation
