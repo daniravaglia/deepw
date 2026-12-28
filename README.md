@@ -36,7 +36,7 @@ claude-map --bin claude-personal -c
 
 `--bin` must come first. Use an executable path, a command on PATH, or a Bash alias defined on that machine. Set `CLAUDE_MAP_BIN` for a persistent preference. The launcher prints a loopback URL and opens it automatically unless `CODEMAP_NO_OPEN=1` is set.
 
-Hooks are session-only. They observe `Read`, `Edit`, `Write`, `NotebookEdit` and project file access during `Bash` calls. The Bash observer uses Linux `inotify`; it does not record commands, prompts or tool output. Allow hooks in Claude Code and do not use `--bare`. Resuming a conversation starts a new map, not a reconstruction of past activity. The live map closes when Claude exits. Text diffs require snapshots up to 1 MiB (with a bounded project snapshot for shell calls). The native architecture index covers Python; other files can appear through agent activity.
+The Claude integration uses a session-only official Claude Code mod and its `tool.call` callback. It observes `Read`, `Edit`, `Write` and `NotebookEdit`; it does not infer file changes from arbitrary `Bash` commands because those commands do not declare their affected files. Do not use `--bare` or disable hooks/mods. Resuming a conversation starts a new map, not a reconstruction of past activity. The live map closes when Claude exits. Text diffs require snapshots up to 1 MiB. The native architecture index covers Python; other files can appear through agent activity.
 
 ## Standalone or OMP
 

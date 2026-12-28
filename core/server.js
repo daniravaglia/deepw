@@ -5,16 +5,88 @@ import { once } from 'node:events';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { engine } from './architecture.js';
 
+async function projectPath(root, name) {
+  if (typeof name !== 'string' || !name || name.includes('\0') || name.includes('://')) return;
+  const file = resolve(root, name);
+  let parent = file;
+  let actual;
+  for (;;) {
+    try { actual = await realpath(parent); break; }
+    catch (error) {
+      if (error.code !== 'ENOENT' || parent === dirname(parent)) throw error;
+      parent = dirname(parent);
+    }
+  }
+  const path = relative(root, resolve(actual, relative(parent, file)));
+  if (path && path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path)) return path;
+}
+
+async function jsonBody(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 3 * 1024 * 1024) {
+      const error = new Error('Request too large');
+      error.status = 413;
+      throw error;
+    }
+  }
+  return JSON.parse(body);
+}
+
+function validId(id) {
+  return typeof id === 'string' && id.length > 0 && id.length <= 128;
+}
+
+function validText(text) {
+  return text === null || text === undefined ||
+    (typeof text === 'string' && text.length <= 1024 * 1024 && !text.includes('\0'));
+}
+
 export async function serve(graph) {
   const base = `/${randomUUID()}/`;
   const assets = new Map([['atlas.html','text/html'],['atlas.css','text/css'],['atlas.js','text/javascript'],['spatial.js','text/javascript'],['source.html','text/html'],['source.js','text/javascript'],['source.css','text/css']]);
   const web = process.env.CODEMAP_WEB || join(dirname(engine), 'web');
-  const server = createServer((req, res) => {
+  const realRoot = await realpath(graph.root);
+  const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
-    if (req.method !== 'GET' || req.headers.host !== host || (req.headers.origin && req.headers.origin !== `http://${host}`)) return res.writeHead(403).end();
+    if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== `http://${host}`)) return res.writeHead(403).end();
     const [path, query] = req.url.split('?');
+    if (req.method === 'POST' && path === base + 'events') {
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json') return res.writeHead(415).end();
+      try {
+        const input = await jsonBody(req);
+        if (!input || typeof input.action !== 'string' || !validId(input.id)) return res.writeHead(400).end();
+        if (input.action === 'end') {
+          graph.end(input.id);
+          return res.writeHead(204).end();
+        }
+        const name = await projectPath(realRoot, input.path ?? input.event?.path);
+        if (!name) return res.writeHead(403).end();
+        if (input.action === 'start') {
+          if (!['read', 'write'].includes(input.tool)) return res.writeHead(400).end();
+          graph.start(input.id, graph.root, input.tool, {path:name});
+          return res.writeHead(204).end();
+        }
+        if (input.action !== 'record' || !input.event || typeof input.event !== 'object') return res.writeHead(400).end();
+        const event = input.event;
+        if (event.type === 'read') {
+          graph.record({type:'read', id:`mod-${input.id}`, path:name, time:Date.now(), agent:'claude'});
+          return res.writeHead(204).end();
+        }
+        if (event.type !== 'change' || !['created', 'modified', 'deleted'].includes(event.kind) ||
+            !validText(event.before) || !validText(event.after)) return res.writeHead(400).end();
+        graph.record({type:'change', id:`mod-${input.id}`, path:name, kind:event.kind,
+          before:event.before, after:event.kind === 'deleted' ? null : event.after,
+          time:Date.now(), agent:'claude'});
+        return res.writeHead(204).end();
+      } catch (error) {
+        return res.writeHead(error.status ?? 400).end();
+      }
+    }
+    if (req.method !== 'GET') return res.writeHead(403).end();
     if (path.startsWith(base + 'content/')) {
       const id = path.slice(base.length + 'content/'.length);
       if (!/^\d+$/.test(id)) return res.writeHead(404).end();

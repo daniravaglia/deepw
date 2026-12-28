@@ -1,0 +1,6 @@
+{
+  "name": "deepw-codemap",
+  "version": "0.1.0",
+  "description": "Reports dedicated file tool activity to the local Deepw map",
+  "author": { "name": "Deepw" }
+}
