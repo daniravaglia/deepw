@@ -5,6 +5,8 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startShell } from '../../core/shell.js';
 
 // Only forward file metadata, never Claude's prompt, transcript or tool output.
 async function hook(socketPath) {
@@ -13,9 +15,9 @@ async function hook(socketPath) {
   for await (const chunk of process.stdin) input += chunk;
   const {hook_event_name:event, tool_use_id:id, tool_name:tool, tool_input, cwd} = JSON.parse(input);
   const path = tool_input?.file_path ?? tool_input?.notebook_path;
-  if (!id || !path) return;
+  if (!id || (tool !== 'Bash' && !path)) return;
   const client = createConnection(socketPath);
-  client.setTimeout(3000, () => client.destroy());
+  client.setTimeout(15000, () => client.destroy());
   const closed = once(client, 'close');
   client.end(JSON.stringify({event, id, tool, path, cwd}));
   client.resume();
@@ -37,8 +39,36 @@ async function projectPath(root, cwd, name) {
   if (path && path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path)) return path;
 }
 
-async function observe(graph, {event, id, tool, path:name, cwd}) {
-  if (event === 'PostToolUseFailure') return graph.end(id);
+async function observe(graph, {event, id, tool, path:name, cwd}, shells) {
+  if (event === 'PostToolUseFailure') {
+    if (tool === 'Bash') {
+      const watcher = shells.get(id);
+      shells.delete(id);
+      graph.end(id);
+      if (watcher) await watcher.cancel();
+      return;
+    }
+    return graph.end(id);
+  }
+  if (tool === 'Bash') {
+    if (event === 'PreToolUse') {
+      const executable = fileURLToPath(new URL('../../build/codemap-observe', import.meta.url));
+      const watcher = await startShell(graph.root, cwd, executable, projectPath);
+      shells.set(id, watcher);
+      graph.running.set(id, 'Bash');
+      graph.notify();
+      return;
+    }
+    const watcher = shells.get(id);
+    shells.delete(id);
+    graph.end(id);
+    if (!watcher) return;
+    const time = Date.now();
+    for (const change of await watcher.finish()) {
+      graph.record({...change, id:`shell-${id}`, time, agent:'claude'});
+    }
+    return;
+  }
   const path = await projectPath(graph.root, cwd, name);
   if (!path) return graph.end(id);
   const read = tool === 'Read';
@@ -64,10 +94,10 @@ async function observe(graph, {event, id, tool, path:name, cwd}) {
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 function settings(socketPath) {
   const command = [process.execPath, import.meta.filename, '--hook', socketPath].map(quote).join(' ');
-  const matcher = '^(Read|Edit|Write|NotebookEdit)$';
+  const matcher = '^(Read|Edit|Write|NotebookEdit|Bash)$';
   const hooks = {};
   for (const event of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
-    hooks[event] = [{matcher, hooks:[{type:'command', command, timeout:5}]}];
+    hooks[event] = [{matcher, hooks:[{type:'command', command, timeout:15}]}];
   }
   return JSON.stringify({hooks});
 }
@@ -98,6 +128,7 @@ async function launch(args) {
   const root = process.cwd();
   const {Graph} = await import('../../core/graph.js');
   const graph = new Graph(root);
+  const shells = new Map();
   const dir = await mkdtemp(join(tmpdir(), 'claude-map-'));
   const socketPath = join(dir, 'events.sock');
   const server = createServer({allowHalfOpen:true}, client => {
@@ -107,7 +138,7 @@ async function launch(args) {
     let input = '';
     client.on('data', chunk => { input += chunk; });
     client.on('end', async () => {
-      try { await observe(graph, JSON.parse(input)); }
+      try { await observe(graph, JSON.parse(input), shells); }
       catch (error) { console.error('Codemap:', error.message); }
       finally { client.end(); }
     });
