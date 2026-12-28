@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Software map · Codemap</title>
+  <link rel="stylesheet" href="atlas.css">
+  <script type="module" src="atlas.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./" aria-label="Codemap home"><svg width="30" height="30" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="10" fill="#6246eb"/><path d="m7 13 9-5 9 5-9 5zM7 18l9 5 9-5" stroke="white" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg>Codemap</a>
+    <span id="root">Loading project…</span>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="Search files and symbols" placeholder="Search files and symbols" autocomplete="off"><kbd>/</kbd><div id="results" hidden></div></div>
+    <span id="connection">Connecting</span>
+    <button id="theme" aria-label="Dark mode" aria-pressed="false"></button>
+    <button id="follow" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2"/></svg>Follow agent</button>
+  </header>
+  <div class="workspace">
+    <main>
+      <div id="map" aria-label="Software map"></div>
+      <div class="utilities">
+        <button popovertarget="filters" class="filters"><svg viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>Filters</button>
+        <button id="togglePanel" aria-expanded="false" aria-controls="details"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Details</button>
+      </div>
+      <div class="toolbar" role="group" aria-label="Map controls">
+        <button data-zoom="packages" aria-label="Overview" title="Overview"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></button>
+        <button data-zoom="files" aria-label="Files" title="Files"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/></svg><span>Files</span></button>
+        <button data-zoom="symbols" aria-label="Symbols" title="Symbols"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg><span>Symbols</span></button>
+        <i></i>
+        <button id="focus" disabled aria-pressed="false" aria-label="Focus neighborhood" title="Focus selected neighborhood"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>Focus</span></button>
+        <button id="fit" aria-label="Fit map" title="Fit map"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+      </div>
+      <section id="filters" popover>
+        <label for="pathFilter">Filter paths</label>
+        <input id="pathFilter" type="search" placeholder="e.g. app/v5/api">
+        <label><input id="hideNoise" type="checkbox" checked> Hide tests and evals</label>
+        <section id="layers">
+          <div class="row"><h2>Session layers</h2><button id="resetLayers">Reset</button></div>
+          <label><input type="checkbox" data-layer="created" checked>Created</label>
+          <label><input type="checkbox" data-layer="modified" checked>Modified</label>
+          <label><input type="checkbox" data-layer="deleted" checked>Deleted</label>
+          <label><input type="checkbox" data-layer="read" checked>Reading</label>
+          <label><input type="checkbox" data-layer="active" checked>Editing</label>
+          <label><input type="checkbox" data-layer="impact" checked>Impacted files</label>
+          <label><input type="checkbox" data-layer="added" checked>New connections</label>
+          <label><input id="compare" type="checkbox" checked>Compare baseline</label>
+        </section>
+      </section>
+      <div id="empty" hidden>No matching files</div>
+      <footer><span id="mapStatus">Indexing project…</span><span id="activity" role="status" hidden></span></footer>
+    </main>
+    <aside id="details" hidden>
+      <div class="row"><span class="eyebrow">Inspector</span><button id="closeDetails" aria-label="Close details">×</button></div>
+      <h2 id="selectedTitle">Explore the map</h2>
+      <div id="detailBody"></div>
+    </aside>
+  </div>
+</body>
+</html>

@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light dark;
+  --line:light-dark(#e4e3ef,#32334a); --muted:light-dark(#66677f,#a6aac1); --teal:light-dark(#6043da,#b29cff); --blue:light-dark(#30324b,#e3e4ff); --amber:light-dark(#954b09,#f5bd80);
+  --mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  font:13px/1.5 Inter,system-ui,sans-serif; color:light-dark(#222239,#ebecfa); background:light-dark(#f5f5fb,#10111b);
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; height:100dvh; display:flex; flex-direction:column}
+header,.bar {display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line); flex:none}
+.viewer-head {padding:17px 22px; background:light-dark(#ffffff,#1b1c2b); justify-content:space-between}
+.viewer-head div {min-width:0;flex:1}
+#theme {display:grid;place-items:center;padding:8px;border-radius:11px}
+.eyebrow {color:var(--teal); font-weight:650; font-size:11px; letter-spacing:.09em}
+h1 {margin:3px 0 0; font-size:19px; letter-spacing:-.4px; overflow-wrap:anywhere}
+#mode {white-space:nowrap; padding:5px 11px; background:light-dark(#efebff,#342d59); color:var(--teal); border:1px solid light-dark(#ded6ff,#52457d); border-radius:20px; font-size:12px}
+main {flex:1; min-height:0; display:grid; grid-template-columns:37fr 63fr; gap:12px; padding:14px}
+.panel {display:flex; flex-direction:column; min-width:0; min-height:0; background:light-dark(#ffffff,#1b1c2b); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.panel header {height:54px; background:light-dark(#ffffff,#1b1c2b)}
+h2 {font-size:14px; font-weight:600; margin:0}
+.source-panel h2 {color:var(--blue)}
+.diff-panel h2 {color:var(--amber)}
+#position,#sourceMeta,#diffMeta {margin-left:auto; color:var(--muted); font:12px var(--mono); display:flex; gap:10px; white-space:nowrap}
+.source-only main {grid-template-columns:1fr}
+.source-only .diff-panel {display:none}
+button,select {cursor:pointer; color:light-dark(#383955,#d3d6e8); font:500 12px system-ui; background:light-dark(#ffffff,#1b1c2b); border:1px solid light-dark(#dedfea,#40425b); border-radius:6px; padding:5px 9px}
+button:hover:not(:disabled),select:hover {color:var(--teal); border-color:var(--teal)}
+button:disabled {opacity:.4; cursor:default}
+:focus-visible {outline:2px solid var(--teal); outline-offset:-2px}
+.bar {height:46px; gap:6px; background:light-dark(#fafaff,#161724)}
+#scope {display:block; font:12px/46px var(--mono); color:light-dark(#53567a,#b5bbde); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.toggle {display:flex; background:light-dark(#eeedf6,#10111c); padding:3px; border-radius:8px}
+.toggle button {background:none; border-color:transparent; padding:3px 9px}
+.toggle [aria-pressed=true] {color:var(--teal); background:light-dark(#ffffff,#1b1c2b)}
+#position {margin-right:5px}
+#prev,#next {font:16px/18px var(--mono)}
+#columns,.split .pair {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+#columns {font:600 11px var(--mono); color:var(--muted); border-bottom:1px solid var(--line); padding-right:8px}
+#columns span {padding:8px 14px}
+#columns span+span,.pair>*+* {border-left:1px solid light-dark(#e5e5ee,#333449)}
+.viewport {flex:1; min-height:0; display:flex}
+#source,#diff {position:relative; flex:1; overflow:auto; scrollbar-width:thin; scrollbar-color:light-dark(#c5c6db,#50526e) transparent; font:13px/22px var(--mono); color:light-dark(#2a2a44,#dbe0f6); tab-size:4}
+.rail {width:8px; position:relative; background:light-dark(#f5f5fc,#141521)}
+.rail button {position:absolute; left:0; width:100%; height:6px; background:currentColor; border:0; border-radius:2px; padding:0}
+.rail button:hover {background:light-dark(#fff,#202133)}
+.code-line,.diff-line {display:flex; min-height:22px; padding-right:10px}
+.code-line {width:max-content; min-width:100%}
+.code-line:hover,.pair:hover {background:light-dark(#f3f2ff,#282942)}
+.line-number,.sign {user-select:none; flex:none; color:light-dark(#787b94,#9093b0); text-align:right; width:6ch; padding-right:1ch; font-size:12px}
+.code-line .line-number {position:sticky; left:0; background:light-dark(#fafaff,#161724); margin-right:14px; border-right:1px solid var(--line)}
+code {font:inherit; white-space:pre}
+.diff-line code {white-space:pre-wrap; overflow-wrap:anywhere; min-width:0}
+.sign {width:2ch}
+.diff-hunk {position:sticky; top:0; padding:5px 12px; font:12px/20px var(--mono); color:light-dark(#575080,#c4b6ff); background:light-dark(#f1f0fc,#2c2947); overflow-wrap:anywhere; z-index:1}
+.diff-remove {background:light-dark(#ffe9ed,#462530)}
+.diff-add {background:light-dark(#dff9ec,#163b34)}
+.removed,.diff-remove .sign {color:light-dark(#be2348,#ff8aa2)}
+.added,.diff-add .sign {color:light-dark(#007854,#68e5b4)}
+.changed {color:var(--amber)}
+.blank {background:repeating-linear-gradient(135deg,#2720560d 0 1px,transparent 1px 5px)}
+.selected {outline:1px solid var(--teal); outline-offset:-1px}
+.error {color:light-dark(#be2348,#ff8aa2); padding:16px; margin:0}
+.token-comment {color:light-dark(#657776,#9aafba); font-style:italic}
+.token-string {color:light-dark(#147553,#9fe2b2)}
+.token-keyword {color:light-dark(#7530c3,#c7a4ff)}
+.token-function {color:light-dark(#245ec2,#8acaff)}
+.token-type {color:light-dark(#087171,#82e5e0)}
+.token-number,.token-decorator {color:light-dark(#ae5000,#ffbf83)}
+.token-operator {color:light-dark(#ad2058,#f196bf)}
+::selection {background:#33566a; color:white}
+@media (max-width:950px) {
+  main {grid-template-columns:1fr; grid-template-rows:40fr 60fr; gap:8px; padding:8px}
+  .source-only main {grid-template-rows:1fr}
+  .diff-first main {grid-template-rows:65fr 35fr}
+  .diff-first .diff-panel {grid-row:1}
+  .viewer-head {padding:10px 14px}
+  .panel header,.bar {height:40px; padding:0 9px; gap:5px}
+  #scope {height:30px; line-height:30px}
+  h1,h2 {font-size:13px}
+  #source,#diff {font-size:12px}
+  .line-number {width:4ch; font-size:11px}
+}
+@media (max-width:520px) {
+  #mode,.diff-panel h2 {display:none}
+  .toggle button,#prev,#next {padding-inline:6px}
+  .diff-line {padding-right:3px}
+}
+@media (max-height:620px) and (max-width:950px) {
+  main {min-height:720px}
+}

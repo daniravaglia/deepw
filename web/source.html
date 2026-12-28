@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Source inspector · Codemap</title>
+  <link rel="stylesheet" href="source.css">
+  <script type="module" src="atlas.js"></script>
+</head>
+<body>
+  <header class="viewer-head">
+    <div><span class="eyebrow">CODEMAP / INSPECTOR</span><h1 id="path">Loading file…</h1></div>
+    <span id="mode">Loading</span>
+    <button id="theme" aria-label="Dark mode" aria-pressed="false"></button>
+  </header>
+  <main>
+    <section class="panel source-panel">
+      <header><h2>Current file</h2><span id="sourceMeta">Loading…</span></header>
+      <div class="bar" id="scope"></div>
+      <div class="viewport">
+        <div id="source" tabindex="0" aria-label="Whole current file"></div>
+        <div class="rail" id="sourceMarks"></div>
+      </div>
+    </section>
+    <section class="panel diff-panel">
+      <header><h2>Captured edits</h2><select id="history" aria-label="Edit history" hidden></select><span id="diffMeta" role="status">Loading…</span></header>
+      <div class="bar tools" hidden>
+        <div class="toggle"><button id="split" aria-pressed="true">Side by side</button><button id="inline" aria-pressed="false">Inline</button></div>
+        <span id="position" role="status"></span>
+        <button id="prev" title="Previous change" aria-label="Previous change">↑</button>
+        <button id="next" title="Next change" aria-label="Next change">↓</button>
+      </div>
+      <div id="columns" hidden><span>Before</span><span>After</span></div>
+      <div class="viewport">
+        <div id="diff" tabindex="0" aria-label="Captured changes"></div>
+        <div class="rail" id="diffMarks"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

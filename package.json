@@ -1,0 +1,16 @@
+{
+  "name": "deepw",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.16" },
+  "bin": { "claude-map": "bin/claude-map" },
+  "scripts": {
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel"
+  },
+  "dependencies": {
+    "diff": "8.0.4",
+    "tree-sitter": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "typescript": "5.9.3"
+  }
+}
