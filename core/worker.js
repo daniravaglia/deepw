@@ -76,7 +76,7 @@ async function processMessage(message) {
     parentPort.postMessage({closed:true});
     return;
   }
-  if (message.type === 'read') return append(message);
+  if (message.type === 'read' || message.type === 'references') return append(message);
   const {before = recent.get(message.path), after, ...event} = message;
   const {path, kind} = event;
   const text = after === undefined && kind !== 'deleted' ? await currentText(path) : after;

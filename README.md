@@ -37,6 +37,8 @@ Rerun the installer after adding a harness, too. It checks integrations even whe
 
 Releases live under `~/.local/lib/deepw` and commands under `~/.local/bin`. Set `PREFIX` to change the installation prefix or `DEEPW_BIN_DIR` to override only the command directory. Use the same settings for updates. The installer upgrades links from the previous checkout-based installation and refuses to overwrite unrelated commands or extensions.
 
+In a live session, open **Edits** to browse changes newest first. Filter by file or folder, select a filename to pause Follow and locate it on the map, or choose **Diff** to open that specific edit in a new tab.
+
 ## Claude Code
 
 Install and sign in to Claude Code separately. The official mod integration requires Claude Code 2.1.287 or later. From a project directory, choose one:
@@ -50,7 +52,11 @@ claude-map --bin claude-personal -c
 
 `--bin` must come first. Use an executable path, a command on PATH, or a Bash alias defined on that machine. Set `CLAUDE_MAP_BIN` for a persistent preference. The launcher prints a loopback URL and opens it automatically unless `CODEMAP_NO_OPEN=1` is set.
 
-The Claude integration uses a session-only official Claude Code mod and its `tool.call` callback. It observes `Read`, `Edit`, `Write` and `NotebookEdit`; it does not infer file changes from arbitrary `Bash` commands because those commands do not declare their affected files. Do not use `--bare` or disable hooks/mods. Resuming a conversation starts a new map, not a reconstruction of past activity. The live map closes when Claude exits. Text diffs require snapshots up to 1 MiB. The native architecture index covers Python; other files can appear through agent activity.
+The session-only Claude Code mod shows tool calls reported by `tool.call`. Follow tracks reads and edits, highlights `Grep` and `Glob` matches, and marks files referenced by other tools separately. The map checks up to 256 structured path candidates per call.
+
+During `Bash`, the Linux map watches project file accesses and changes, including those from scripts, pipelines and commands that exit with errors. It skips hidden entries and dependency/build directories. Access is shown as a reference, not proof Claude read the file. The watcher cannot distinguish simultaneous activity by other processes. Background work after the tool returns is not tracked. Diffs require a previous snapshot.
+
+Do not use `--bare` or disable hooks/mods. Resuming a conversation starts a new map, not a reconstruction of past activity. The live map closes when Claude exits. Text diffs require snapshots up to 1 MiB. The native architecture index covers Python; files accessed in other languages stay on the map for the session.
 
 ## Standalone or OMP
 

@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { engine } from './architecture.js';
+import { broadRoot, engine } from './architecture.js';
+import { ShellActivity } from './shell.js';
 
 async function projectPath(root, name) {
   if (typeof name !== 'string' || !name || name.includes('\0') || name.includes('://')) return;
@@ -48,6 +49,7 @@ export async function serve(graph) {
   const assets = new Map([['atlas.html','text/html'],['atlas.css','text/css'],['atlas.js','text/javascript'],['spatial.js','text/javascript'],['source.html','text/html'],['source.js','text/javascript'],['source.css','text/css']]);
   const web = process.env.CODEMAP_WEB || join(dirname(engine), 'web');
   const realRoot = await realpath(graph.root);
+  let shell;
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -60,16 +62,42 @@ export async function serve(graph) {
         const input = await jsonBody(req);
         if (!input || typeof input.action !== 'string' || !validId(input.id)) return res.writeHead(400).end();
         if (input.action === 'end') {
+          if (shell?.ids.has(input.id)) {
+            if (shell.ids.size === 1) {
+              const finished = shell;
+              shell = undefined;
+              await finished.stop();
+            } else shell.ids.delete(input.id);
+          }
           graph.end(input.id);
+          return res.writeHead(204).end();
+        }
+        if (input.action === 'start') {
+          if (typeof input.tool !== 'string' || !input.tool || input.tool.length > 256) return res.writeHead(400).end();
+          const name = input.path && await projectPath(realRoot, input.path);
+          if (input.path && !name) return res.writeHead(403).end();
+          const kind = !name ? 'tool' : input.tool === 'Read' ? 'read' : 'write';
+          graph.start(input.id, graph.root, kind, name ? {path:name} : undefined, input.tool);
+          if (input.tool === 'Bash' && !broadRoot(realRoot)) {
+            shell ??= new ShellActivity(graph, realRoot);
+            shell.ids.add(input.id);
+            await shell.ready;
+          }
+          return res.writeHead(204).end();
+        }
+        if (input.action === 'references') {
+          const tool = graph.running.get(input.id);
+          if (!tool || !Array.isArray(input.paths) || input.paths.length > 256) return res.writeHead(400).end();
+          const names = await Promise.all(input.paths.map(async path => {
+            const name = await projectPath(realRoot, path).catch(() => undefined);
+            if (name && (await stat(join(realRoot, name)).catch(() => null))?.isFile()) return name;
+          }));
+          const paths = [...new Set(names.filter(Boolean))];
+          if (paths.length) graph.record({type:'references', id:`mod-${input.id}`, tool, paths, time:Date.now(), agent:'claude'});
           return res.writeHead(204).end();
         }
         const name = await projectPath(realRoot, input.path ?? input.event?.path);
         if (!name) return res.writeHead(403).end();
-        if (input.action === 'start') {
-          if (!['read', 'write'].includes(input.tool)) return res.writeHead(400).end();
-          graph.start(input.id, graph.root, input.tool, {path:name});
-          return res.writeHead(204).end();
-        }
         if (input.action !== 'record' || !input.event || typeof input.event !== 'object') return res.writeHead(400).end();
         const event = input.event;
         if (event.type === 'read') {
@@ -109,6 +137,7 @@ export async function serve(graph) {
       realpath(file).then(async resolved => {
         const rel = relative(graph.root, resolved);
         if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return res.writeHead(403).end();
+        shell?.seen.add(rel);
         const body = await readFile(resolved);
         res.writeHead(200, {'Content-Type':'text/plain; charset=utf-8', 'X-Content-Type-Options':'nosniff'}).end(body);
       }).catch(() => res.writeHead(404).end());
@@ -150,5 +179,9 @@ export async function serve(graph) {
   await once(server, 'listening');
   const host = `127.0.0.1:${server.address().port}`;
   server.unref();
-  return { url: `http://${host}${base}`, close() { server.close(); server.closeAllConnections(); } };
+  return { url: `http://${host}${base}`, async close() {
+    server.close();
+    server.closeAllConnections();
+    await shell?.stop();
+  } };
 }

@@ -251,7 +251,7 @@ static int index_file(Scan *s, const char *path, const char *module, const char 
     return rc;
 }
 
-static bool skip(const char *name) {
+bool skip_entry(const char *name) {
     return name[0] == '.' || !strcmp(name, "__pycache__") || !strcmp(name, "node_modules") ||
            !strcmp(name, "venv") || !strcmp(name, "build") || !strcmp(name, "dist") ||
            !strcmp(name, "site-packages");
@@ -274,7 +274,7 @@ static int walk(Scan *s, const char *dir, const char *module, const char *parent
             break;
         }
         const char *name = entry->d_name;
-        if (skip(name))
+        if (skip_entry(name))
             continue;
         struct stat st;
         if (fstatat(dirfd(d), name, &st, AT_SYMLINK_NOFOLLOW)) {
@@ -520,7 +520,7 @@ json_object *update_file(CodeMap *m, const char *path, const char *text, int len
     bool valid = true;
     while ((part = strsep(&rest, "/"))) {
         size_t len = strlen(part);
-        if (!len || skip(part) || (!rest && (len <= 3 || strcmp(part + len - 3, ".py")))) {
+        if (!len || skip_entry(part) || (!rest && (len <= 3 || strcmp(part + len - 3, ".py")))) {
             valid = false;
             break;
         }

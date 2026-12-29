@@ -301,6 +301,8 @@ async function load() {
   for (let i = ids.length; i > 0; i--) {
     history.add(new Option(`Edit ${i}${i === ids.length ? ' · Latest' : ''}`, i));
   }
+  const edit = Number(params.get('edit'));
+  if (Number.isInteger(edit) && edit >= 1 && edit <= ids.length) history.value = String(edit);
   let rows, request;
   const tools = document.querySelector('.tools');
   history.onchange = async () => {

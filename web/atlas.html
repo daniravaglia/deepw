@@ -21,7 +21,10 @@
       <div id="map" aria-label="Software map"></div>
       <div class="utilities">
         <button popovertarget="filters" class="filters"><svg viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>Filters</button>
-        <button id="togglePanel" aria-expanded="false" aria-controls="details"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Details</button>
+        <div class="side-controls">
+          <button id="toggleEdits" aria-expanded="false" aria-controls="editPanel" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Edits <span id="editCount">0</span></button>
+          <button id="togglePanel" aria-expanded="false" aria-controls="details"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Details</button>
+        </div>
       </div>
       <div class="toolbar" role="group" aria-label="Map controls">
         <button data-zoom="packages" aria-label="Overview" title="Overview"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></button>
@@ -41,6 +44,7 @@
           <label><input type="checkbox" data-layer="modified" checked>Modified</label>
           <label><input type="checkbox" data-layer="deleted" checked>Deleted</label>
           <label><input type="checkbox" data-layer="read" checked>Reading</label>
+          <label><input type="checkbox" data-layer="references" checked>Matches and references</label>
           <label><input type="checkbox" data-layer="active" checked>Editing</label>
           <label><input type="checkbox" data-layer="impact" checked>Impacted files</label>
           <label><input type="checkbox" data-layer="added" checked>New connections</label>
@@ -50,6 +54,12 @@
       <div id="empty" hidden>No matching files</div>
       <footer><span id="mapStatus">Indexing project…</span><span id="activity" role="status" hidden></span></footer>
     </main>
+    <aside id="editPanel" aria-labelledby="editHeading" hidden>
+      <div class="row"><h2 id="editHeading">Session edits</h2><button id="closeEdits" aria-label="Close edits">×</button></div>
+      <input id="editFilter" type="search" aria-label="Filter edits by path" placeholder="Filter by file or folder">
+      <p class="hint" id="editEmpty">Edits will appear here as the agent works.</p>
+      <ol id="editList" aria-label="Edits, newest first"></ol>
+    </aside>
     <aside id="details" hidden>
       <div class="row"><span class="eyebrow">Inspector</span><button id="closeDetails" aria-label="Close details">×</button></div>
       <h2 id="selectedTitle">Explore the map</h2>

@@ -185,6 +185,8 @@ int main(int argc, char **argv) {
     }
     if (argc < 3 || argc > 4)
         return usage();
+    if (argc == 3 && !strcmp(argv[1], "watch"))
+        return watch_project(argv[2]);
     bool server = !strcmp(argv[1], "serve");
     bool live = !strcmp(argv[1], "stream");
     bool noarg = live || !strcmp(argv[1], "map") || !strcmp(argv[1], "index") ||

@@ -113,8 +113,8 @@ export class Graph {
       for (const send of this.listeners) send();
     });
   }
-  start(id, cwd, tool, input) {
-    this.running.set(id, tool);
+  start(id, cwd, tool, input, displayName = tool) {
+    this.running.set(id, displayName);
     this.notify();
     if (tool === 'read') {
       const target = this.readTarget(cwd, input);
@@ -133,7 +133,7 @@ export class Graph {
   }
   end(id) {
     if (this.running.has(id)) {
-      this.lastTool = {name:this.running.get(id), time:Date.now()};
+      this.lastTool = {id, name:this.running.get(id), time:Date.now()};
       this.running.delete(id);
       this.notify();
     }
@@ -189,11 +189,11 @@ export class Graph {
   }
   async close() {
     this.listeners.clear();
+    if (this.server) await (await this.server).close();
     if (this.worker && !this.failed) {
       this.worker.ref();
       this.worker.postMessage({type:'close'});
     }
-    if (this.server) (await this.server).close();
     if (this.worker) {
       await this.finished;
       await this.worker.terminate();

@@ -43,7 +43,9 @@ small {display:block;margin-top:3px;font:12px system-ui}
 .workspace {display:flex}
 #map {position:absolute;inset:0}
 .utilities {display:flex;justify-content:space-between;position:absolute;inset:20px 22px auto;pointer-events:none}
-.utilities button {pointer-events:auto}
+.utilities button {pointer-events:auto;align-self:start}
+.side-controls {display:grid;gap:8px;justify-items:end}
+#editCount {border-radius:8px;background:light-dark(#eeeaff,#342d59);color:var(--accent);padding:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
 .toolbar {position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#212132;box-shadow:0 12px 30px #22204430,0 2px 5px #22204420,inset 0 1px #ffffff25;border-radius:19px;padding:7px;gap:3px;max-width:98%}
 .toolbar button {background:transparent;border:0;color:#ddddea;justify-content:center;min-height:40px}
 .toolbar button:hover:enabled {background:#38384b;color:white}
@@ -62,8 +64,18 @@ aside {width:clamp(298px,24vw,380px);background:light-dark(white,#1b1c2b);border
 .eyebrow,h3 {color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.3px}
 h2 {font-size:22px;margin:8px 0 12px;letter-spacing:-.7px}
 #layers h2 {margin:0;font-size:15px}
-#closeDetails,#resetLayers {border:0;color:var(--muted);padding:2px 8px}
-#closeDetails {font:22px system-ui}
+#closeDetails,#closeEdits,#resetLayers {border:0;color:var(--muted);padding:2px 8px}
+#closeDetails,#closeEdits {font:22px system-ui}
+#editPanel {display:flex;flex-direction:column;gap:12px;padding:18px}
+#editHeading {margin:0;font-size:19px}
+#editList {list-style:none;padding:0 4px;margin:0 -4px;overflow:auto;overscroll-behavior:contain}
+#editList li {padding:12px 0;border-bottom:1px solid var(--line)}
+#editList .row {font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#editList .badge {padding:2px 8px}
+#editList button {border:0;background:transparent;padding:4px 6px;border-radius:6px;color:var(--accent)}
+#editList button:hover {background:light-dark(#f0effb,#30304c)}
+#editList .edit-path {display:block;width:100%;text-align:left;white-space:normal;color:inherit;font-weight:650;font-size:14px;margin-bottom:4px}
+#editList small {font-family:ui-monospace,monospace}
 .detail-meta {flex-wrap:wrap}
 .badge {background:light-dark(#f2f2f8,#313249);color:light-dark(#595974,#c5c7e1);font-size:12px;padding:3px 10px;border-radius:20px}
 .created {color:light-dark(#097651,#72eac3);background:light-dark(#e1faef,#123c36)}.modified,.editing,#activity.editing {color:light-dark(#a6550a,#ffc27a);background:light-dark(#fff2db,#462e20)}.deleted {color:light-dark(#c73352,#ff91a2);background:light-dark(#ffe5ef,#472033)}.read,.reading,#activity.reading {color:light-dark(#255dba,#95c3ff);background:light-dark(#e4f0ff,#20385a)}

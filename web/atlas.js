@@ -15,19 +15,20 @@ class Atlas {
     this.omp = /\/[0-9a-f]{8}-[0-9a-f-]{27,}\/$/i.test(path);
     this.base = this.omp ? path : '/';
     this.edits = new Map();
+    this.editHistory = [];
+    $('toggleEdits').hidden = !this.omp;
     this.offset = 0;
     this.revision = -1;
     this.displayFiles = new Map();
     this.displayBaseline = null;
     this.selected = null;
     this.selectedEdge = null;
-    this.layers = new Set(['created', 'modified', 'deleted', 'read', 'active', 'impact', 'added']);
+    this.layers = new Set(['created', 'modified', 'deleted', 'read', 'references', 'active', 'impact', 'added']);
     this.compare = true;
     this.hideNoise = true;
     this.pathFilter = '';
     this.active = new Set();
     this.reading = new Set();
-    this.readPaths = new Set();
     this.recent = new Map();
     this.mapStatus = 'Indexing the project…';
     this.root = '';
@@ -88,8 +89,41 @@ class Atlas {
   }
 
   panel(open) {
+    if (open) this.editPanel(false);
     $('details').hidden = !open;
     $('togglePanel').setAttribute('aria-expanded', String(open));
+  }
+
+  editPanel(open) {
+    if (open) this.panel(false);
+    $('editPanel').hidden = !open;
+    $('toggleEdits').setAttribute('aria-expanded', String(open));
+    if (open) this.renderEdits();
+  }
+
+  renderEdits(reset = false) {
+    const list = $('editList');
+    const filter = $('editFilter').value.trim().toLowerCase();
+    if (reset) {
+      list.replaceChildren();
+      this.renderedEdits = 0;
+    }
+    const rows = [];
+    for (let i = this.editHistory.length - 1; i >= (this.renderedEdits ?? 0); i--) {
+      const {path, kind, time, number} = this.editHistory[i];
+      if (filter && !path.toLowerCase().includes(filter)) continue;
+      const split = path.lastIndexOf('/') + 1;
+      const clock = new Date(time).toLocaleTimeString();
+      rows.push(`<li data-index="${i}">
+        <button class="edit-path" title="Show ${esc(path)} on map">${esc(path.slice(split))}<small>${esc(path.slice(0, split) || './')}</small></button>
+        <div class="row"><span class="badge ${esc(kind)}">${esc(kind)}</span><time>${esc(clock)}</time>
+        <button data-diff title="Open edit ${number} in a new tab" aria-label="View diff for ${esc(path)}, edit ${number}">Diff ↗</button></div>
+      </li>`);
+    }
+    this.renderedEdits = this.editHistory.length;
+    if (rows.length) list.insertAdjacentHTML('afterbegin', rows.join(''));
+    $('editEmpty').hidden = !!list.childElementCount;
+    $('editEmpty').textContent = filter ? 'No matching edits.' : 'Edits will appear here as the agent works.';
   }
 
   bind() {
@@ -98,7 +132,7 @@ class Atlas {
       this.render();
     });
     $('resetLayers').addEventListener('click', () => {
-      this.layers = new Set(['created', 'modified', 'deleted', 'read', 'active', 'impact', 'added']);
+      this.layers = new Set(['created', 'modified', 'deleted', 'read', 'references', 'active', 'impact', 'added']);
       for (const input of document.querySelectorAll('[data-layer]')) input.checked = true;
       this.render();
     });
@@ -146,6 +180,25 @@ class Atlas {
       this.render();
     });
     $('togglePanel').addEventListener('click', () => this.panel($('details').hidden));
+    $('toggleEdits').addEventListener('click', () => this.editPanel($('editPanel').hidden));
+    $('closeEdits').addEventListener('click', () => {
+      this.editPanel(false);
+      $('toggleEdits').focus();
+    });
+    $('editFilter').addEventListener('input', () => this.renderEdits(true));
+    $('editList').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const {path, number} = this.editHistory[button.closest('li').dataset.index];
+      if (button.hasAttribute('data-diff')) return this.openInspector('diff', path, number);
+      this.follow(false);
+      this.pathFilter = $('pathFilter').value = '';
+      this.selected = path;
+      this.selectedEdge = this.selectedSymbol = null;
+      if (matchMedia('(max-width:1100px)').matches) this.editPanel(false);
+      this.render();
+      this.map.focus(path);
+    });
     document.addEventListener('keydown', event => {
       if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && event.target.tagName !== 'INPUT') {
         event.preventDefault();
@@ -210,11 +263,17 @@ class Atlas {
       const reading = new Set((data.reading?.items || []).map(item => item.path));
       const activityChanged = !active.isSubsetOf(this.active) || active.size !== this.active.size ||
         !reading.isSubsetOf(this.reading) || reading.size !== this.reading.size;
+      this.activity = data.activity;
       this.active = active;
       this.reading = reading;
+      const editCount = this.editHistory.length;
       for (const event of data.events || []) {
         this.apply(event, this.displayFiles);
         this.offset++;
+      }
+      if (this.editHistory.length !== editCount) {
+        $('editCount').textContent = this.editHistory.length;
+        if (!$('editPanel').hidden) this.renderEdits();
       }
       this.revision = data.revision;
       const paged = this.lastMore;
@@ -246,7 +305,6 @@ class Atlas {
   apply(event, files) {
     if (event.type === 'mapStart') {
       files.clear();
-      this.readPaths.clear();
       this.displayBaseline = null;
       this.activityPath = null;
       this.recent.clear();
@@ -259,25 +317,39 @@ class Atlas {
       this.mapStatus = 'Live session';
       return;
     }
-    if (event.type === 'change' || event.type === 'read') {
-      if (event.path && !event.path.startsWith('/') && !event.path.includes('://') &&
-          (this.connected || Date.now() - event.time < 3000)) {
-        this.recent.delete(event.path);
-        this.recent.set(event.path, {kind:event.type === 'read' ? 'read' : 'edited', until:performance.now() + 3000});
+    if (['change', 'read', 'references'].includes(event.type)) {
+      const references = event.type === 'references';
+      const paths = references ? event.paths : [event.path];
+      const kind = references ? (['Grep', 'Glob'].includes(event.tool) ? 'matched' : 'referenced') :
+        event.type === 'read' ? 'read' : 'edited';
+      const until = performance.now() + 3000;
+      const fresh = this.connected || Date.now() - event.time < 3000;
+      for (const path of paths) {
+        if (!path || path.startsWith('/') || path.includes('://')) continue;
+        if (fresh) {
+          this.recent.delete(path);
+          this.recent.set(path, {kind, until, tool:event.tool, count:paths.length, time:event.time, id:event.id});
+        }
+        if (event.type === 'change') {
+          if (event.contentId != null) {
+            if (!this.edits.has(path)) this.edits.set(path, []);
+            const number = this.edits.get(path).push(event.contentId);
+            this.editHistory.push({path, number, kind:event.kind, time:event.time});
+          }
+          continue;
+        }
+        let file = files.get(path);
+        if (!file) {
+          file = {path, status:'existing', symbols:[], edges:[]};
+          files.set(path, file);
+        }
+        if (references) file.reference = kind;
+        else {
+          file.read = true;
+          file.lastRead = this.offset + 1;
+        }
       }
-      if (event.type === 'change' && event.contentId != null) {
-        if (!this.edits.has(event.path)) this.edits.set(event.path, []);
-        this.edits.get(event.path).push(event.contentId);
-      }
-    }
-    if (event.type === 'read') {
-      this.readPaths.add(event.path);
-      const file = files.get(event.path);
-      if (file) {
-        file.read = true;
-        file.lastRead = this.offset + 1;
-      }
-      return;
+      if (event.type !== 'change') return;
     }
     if (event.type === 'edges') {
       const file = files.get(event.path);
@@ -301,7 +373,6 @@ class Atlas {
       if (event.contentId !== undefined) file.contentId = event.contentId;
       if (event.edges !== undefined) file.edges = event.edges;
       if (event.type === 'unit' && event.edges !== undefined) file.native = true;
-      if (this.readPaths.has(event.path)) file.read = true;
       if (!event.baseline && !event.sync) {
         file.status = old?.status === 'created' || old?.status === 'deleted' ? 'created' : old ? 'modified' : 'created';
       } else if (!file.status || file.status === 'deleted') file.status = 'existing';
@@ -346,7 +417,7 @@ class Atlas {
     for (const file of this.displayFiles.values()) {
       if (query && !file.path.toLowerCase().includes(query)) continue;
       if (this.hideNoise && noisePath(file.path) && file.status === 'existing' &&
-          !file.read && !this.active.has(file.path) && !this.reading.has(file.path)) continue;
+          !file.read && !file.reference && !this.active.has(file.path) && !this.reading.has(file.path)) continue;
       files.push(this.decorate(file));
     }
     // New files can be in flight before their first index update.
@@ -386,7 +457,9 @@ class Atlas {
     result.editing = this.layers.has('active') && this.active.has(file.path);
     result.active = result.reading || result.editing;
     const recent = this.recent.get(file.path)?.kind;
-    if (!result.active && recent && this.layers.has(recent === 'read' ? 'read' : 'active')) result.recent = recent;
+    if (!this.layers.has('references')) result.reference = undefined;
+    const layer = recent === 'read' ? 'read' : recent === 'edited' ? 'active' : 'references';
+    if (!result.active && recent && this.layers.has(layer)) result.recent = recent;
     result.impact = this.layers.has('impact') && !!file.impact;
     result.status = this.layers.has(file.status) ? file.status : 'existing';
     const baseline = this.displayBaseline?.get(file.path);
@@ -402,8 +475,16 @@ class Atlas {
     $('mapStatus').textContent = (this.mapStatus || 'Live session') + filter;
     const current = this.currentPath;
     const edit = this.active.has(current), read = this.reading.has(current);
-    const action = edit ? 'Editing' : read ? 'Reading' : this.recent.get(current)?.kind === 'read' ? 'Just read' : 'Just edited';
-    const label = current ? `${action} ${current.split('/').pop()}` : 'Idle';
+    const recent = this.recent.get(current);
+    const running = this.activity?.running.at(-1);
+    const last = this.activity?.last;
+    const name = current?.split('/').pop();
+    const label = edit ? `Editing ${name}` : read ? `Reading ${name}` :
+      running && !(running === 'Bash' && recent?.tool === 'Bash') ? `Running ${running}` :
+      recent?.id?.startsWith('mod-') && last?.time >= recent.time && recent.id !== `mod-${last.id}` ? `Last tool: ${last.name}` :
+      recent?.tool ? `${recent.tool} ${recent.kind} ${recent.count === 1 ? name : `${recent.count} files`}` :
+      current ? `Just ${recent.kind} ${name}` :
+      last ? `Last tool: ${last.name}` : 'Idle';
     if ($('activity').textContent !== label) $('activity').textContent = label;
     $('activity').className = edit ? 'editing' : read ? 'reading' : '';
     $('activity').title = current || '';
@@ -461,13 +542,14 @@ class Atlas {
     }));
   }
 
-  openInspector(view) {
-    const file = this.displayFiles.get(this.selected);
-    if (!file) return;
-    const params = new URLSearchParams({path:file.path, mode:this.omp ? 'omp' : 'standalone'});
+  openInspector(view, path = this.selected, number) {
+    const file = this.displayFiles.get(path);
+    if (!path) return;
+    const params = new URLSearchParams({path, mode:this.omp ? 'omp' : 'standalone'});
     if (view === 'diff') params.set('view', 'diff');
-    if (file.id !== undefined && file.id !== null) params.set('id', file.id);
-    const content = this.edits.get(file.path);
+    if (number) params.set('edit', number);
+    if (file?.id != null) params.set('id', file.id);
+    const content = this.edits.get(path);
     if (content) params.set('content', content.join(','));
     const inspector = window.open(`${this.base}source.html?${params}`, '_blank');
     if (inspector) inspector.opener = null;

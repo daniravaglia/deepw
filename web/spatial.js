@@ -1,4 +1,5 @@
 const colors = {
+  referenced: 'light-dark(#087f78,#60daca)',
   existing: '#787990', created: 'light-dark(#009567,#58dcaa)', modified: 'light-dark(#c46a04,#ffbe65)', deleted: 'light-dark(#d83a5f,#ff7e96)',
   active: 'light-dark(#c46a04,#ffbe65)', editing: 'light-dark(#c46a04,#ffbe65)', read: 'light-dark(#2871de,#7dbaff)', reading: 'light-dark(#2871de,#7dbaff)', impact: 'light-dark(#8453d5,#bd9bff)', added: 'light-dark(#6644eb,#a692ff)',
 }
@@ -12,11 +13,12 @@ const live = f => f.editing || f.reading || f.active
 const interacting = f => live(f) || f.recent
 const agentBadge = (file, x, y, scale = 1) => {
   const edit = file.editing || file.recent === 'edited'
-  const color = edit ? colors.editing : colors.reading
-  const icon = edit
+  const reference = !live(file) && (file.recent === 'matched' || file.recent === 'referenced')
+  const color = edit ? colors.editing : reference ? colors.referenced : colors.reading
+  const icon = reference ? '<circle cx="-2" cy="-2" r="6"/><path d="M2 2L8 8"/>' : edit
     ? '<path d="M-7 7l1-5L4-8l4 4L-2 6zM2-6l4 4"/>'
     : '<path d="M-9 0Q0-13 9 0Q0 13-9 0Z"/><circle r="3"/>'
-  return `<g data-agent="${edit ? 'edit' : 'read'}" transform="translate(${x} ${y}) scale(${scale})" pointer-events="none">
+  return `<g data-agent="${edit ? 'edit' : reference ? 'reference' : 'read'}" transform="translate(${x} ${y}) scale(${scale})" pointer-events="none">
     ${dot(0, 0, 15, 'light-dark(white,#202133)')}${dot(0, 0, 14, `color-mix(in srgb, ${color} 15%, transparent)`)}
     <g fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round">${icon}</g></g>`
 }
@@ -24,7 +26,12 @@ const folderIcon = (x, y) => `<path transform="translate(${x} ${y})" d="M1 3Q1 1
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 const short = (s, n) => s.length <= n ? s : s.slice(0, Math.floor(n / 2)) + '…' + s.slice(1 - Math.ceil(n / 2))
 const changed = item => item.status && item.status !== 'existing'
-const tint = f => colors[f.editing ? 'active' : f.reading ? 'read' : changed(f) ? f.status : f.impact ? 'impact' : f.read ? 'read' : 'existing']
+const activityOf = f => f.editing ? 'editing' : f.reading ? 'reading' : f.recent ||
+  (changed(f) ? f.status : f.impact ? 'impact' : f.read ? 'read' : f.reference || 'existing')
+const tint = f => {
+  const activity = activityOf(f)
+  return colors[activity === 'edited' ? 'editing' : activity === 'matched' ? 'referenced' : activity]
+}
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 const center = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 const rect = (b, r, fill, stroke = 'none', width = 1) =>
@@ -167,7 +174,7 @@ export class SpatialMap {
       if (this.tracked) {
         this.view = 'files'
         for (const file of files) {
-          if (file.path === this.tracked || live(file)) this.expandPath(folder(file.path))
+          if (file.path === this.tracked || interacting(file)) this.expandPath(folder(file.path))
         }
         this.revealFile = this.tracked
       }
@@ -356,7 +363,7 @@ export class SpatialMap {
     const measure = dir => {
       const priority = child => this.tracked?.startsWith(child.path + '/') ? 0 : 1
       dir.children = [...dir.children.values()].sort((a, b) => priority(a) - priority(b) || a.name.localeCompare(b.name))
-      const rank = f => !this.tracked ? 0 : f.path === this.tracked ? 0 : live(f) ? 1 : 2
+      const rank = f => !this.tracked ? 0 : f.path === this.tracked ? 0 : interacting(f) ? 1 : 2
       dir.files.sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
       dir.counts = {}
       dir.count = dir.files.length
@@ -726,7 +733,7 @@ export class SpatialMap {
     const pulse = this.pulses.get(f.path)
     const age = pulse ? this.now + 1600 - pulse.until : Infinity
     const kind = age < 1600 ? pulse.kind : null
-    const activity = f.editing ? 'editing' : f.reading ? 'reading' : f.recent || (changed(f) ? f.status : f.impact ? 'impact' : f.read ? 'read' : 'existing')
+    const activity = activityOf(f)
     const hue = tint(f)
     const tip = `${f.path}\n${activity} · ${f.symbols.length} symbols · ${f.edges.length} dependencies`
     const hit = this.hits.push({ node, tip }) - 1

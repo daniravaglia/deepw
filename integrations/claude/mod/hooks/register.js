@@ -66,35 +66,58 @@ async function post($, endpoint, payload) {
   if (!response.ok) throw new Error(`Codemap returned ${response.status}`);
 }
 
-async function prepare($, e) {
-  const endpoint = await $.env.get('CODEMAP_URL');
-  if (!endpoint) return;
-  const [root, cwd] = await Promise.all([$.session.root(), $.session.cwd()]);
-  const path = e.file_path ?? e.notebook_path;
-  const file = await placed($, root, cwd, path);
-  if (!file || typeof e.tool_use_id !== 'string') return;
-  return {endpoint, file, id: e.tool_use_id, tool: e.tool};
+// Only send candidate paths, never commands, search patterns or tool output.
+function references(e, data, cwd) {
+  const paths = new Set();
+  const add = name => {
+    const path = normalize(name, cwd);
+    if (path && paths.size < 256) paths.add(path);
+  };
+  if (e.tool === 'Grep' || e.tool === 'Glob') {
+    for (const name of data?.filenames ?? []) add(name);
+    if (data?.mode === 'content' || data?.mode === 'count') {
+      for (const line of data.content?.split('\n') ?? []) {
+        const match = data.mode === 'count' ? /^(.+):\d+$/.exec(line) : /^(.+?)(?::\d+:|-\d+-|:)/.exec(line);
+        if (match) add(match[1]);
+        if (paths.size >= 256) break;
+      }
+      if (data.content && e.path) add(e.path);
+    }
+  } else {
+    for (const item of [e, data, data?.file]) {
+      add(item?.file_path);
+      add(item?.filePath);
+      add(item?.path);
+      add(item?.notebook_path);
+      if (Array.isArray(item?.filenames)) for (const name of item.filenames) add(name);
+      if (Array.isArray(item?.files)) for (const file of item.files) add(file?.path ?? file?.filePath ?? file);
+    }
+  }
+  return [...paths];
 }
 
 export function register(on) {
-  on('tool.call', {tool: ['Read', 'Edit', 'Write', 'NotebookEdit']}, async ($, e, next) => {
-    let session;
-    try {
-      session = await prepare($, e);
-    } catch {
-      return next(e);
+  on('tool.call', async ($, e, next) => {
+    const {tool, tool_use_id:id} = e;
+    const endpoint = await $.env.get('CODEMAP_URL').catch(() => undefined);
+    if (!endpoint || !id || !tool) return next(e);
+    const cwd = await $.session.cwd().catch(() => undefined);
+    let file;
+    if (cwd && ['Read', 'Edit', 'Write', 'NotebookEdit'].includes(tool)) {
+      const root = await $.session.root().catch(() => undefined);
+      if (root) file = await placed($, root, cwd, e.file_path ?? e.notebook_path);
     }
-    if (!session) return next(e);
-    const {endpoint, file, id, tool} = session;
-    const activity = {action: 'start', id, path: file, tool: tool === 'Read' ? 'read' : 'write'};
-    await post($, endpoint, activity).catch(() => {});
-    const before = tool === 'Read' ? undefined : await snapshot($, file);
+    await post($, endpoint, {action:'start', id, tool, path:file}).catch(() => {});
+    const before = file && tool !== 'Read' ? await snapshot($, file) : undefined;
     let result;
     try {
       result = await next(e);
       if (result && !result.isError && result.deny === undefined) {
         try {
-          if (tool === 'Read') {
+          if (!file) {
+            const paths = cwd && tool !== 'Bash' ? references(e, result.result, cwd) : [];
+            if (paths.length) await post($, endpoint, {action:'references', id, paths});
+          } else if (tool === 'Read') {
             await post($, endpoint, {action: 'record', id, event: {type: 'read', path: file}});
           } else {
             const after = await snapshot($, file);
