@@ -179,6 +179,10 @@ static int run(CodeMap *m, const char *method, const char *arg) {
     return 0;
 }
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--version")) {
+        puts("codemap " CODEMAP_VERSION);
+        return 0;
+    }
     if (argc < 3 || argc > 4)
         return usage();
     bool server = !strcmp(argv[1], "serve");

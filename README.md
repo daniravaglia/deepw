@@ -4,24 +4,38 @@ A local software map for Claude Code, OMP or standalone exploration. Follow read
 
 ## Install on Linux
 
-Use Node.js 22.16 or later with npm, CMake 3.20+, a C17 compiler, Make and pkg-config. Install Git, desktop browser integration and the native development libraries with your distribution's package manager:
-
-```sh
-# Debian / Ubuntu
-sudo apt install git build-essential cmake pkg-config libsqlite3-dev libjson-c-dev libmicrohttpd-dev libssl-dev xdg-utils
-
-# Arch / EndeavourOS (includes Node and npm)
-sudo pacman -S --needed git base-devel cmake nodejs npm sqlite json-c libmicrohttpd openssl xdg-utils
-```
+Run as your normal user:
 
 ```sh
 git clone https://github.com/daniravaglia/deepw.git
 cd deepw
 ./install.sh
-export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The installer downloads locked npm dependencies (including the Tree-sitter runtime and Python grammar), builds locally and links `claude-map` and `codemap` into `~/.local/bin`. Keep the checkout in place. Set `DEEPW_BIN_DIR` to change the link directory. Existing unrelated commands are not overwritten. Update with `git pull --ff-only` and rerun the installer.
+The installer checks commands on PATH and harness configuration directories. No flags are needed. Open a new terminal if it updated your PATH.
+
+| Detected | How to start |
+| --- | --- |
+| Claude Code | Run `claude-map` in your project. |
+| OMP | Restart OMP and enter `/graph`. |
+| Both | Both integrations are installed. |
+| Neither | Run `codemap serve .` and open the printed URL. Standalone mode is always available. |
+
+The installer may request `sudo` or `doas` for missing system packages. It supports APT, Pacman, APK, Zypper, DNF/YUM, XBPS, Nix Shell and Portage. Package availability varies. If your distribution lacks a package, provide a C17 compiler, Make, CMake 3.16+, pkg-config and development packages for SQLite, json-c, libmicrohttpd and OpenSSL. Harness integrations also require Node.js 22.16+ and npm. The first install needs network access to fetch missing dependencies.
+
+## Update
+
+From the same checkout:
+
+```sh
+git pull --ff-only
+./install.sh
+codemap --version
+```
+
+Rerun the installer after adding a harness, too. It checks integrations even when the native build is current. A failed build leaves the previous command in place. Successful updates switch the executable atomically and retain earlier releases so running servers can still read their assets. Restart active sessions to use the update.
+
+Releases live under `~/.local/lib/deepw` and commands under `~/.local/bin`. Set `PREFIX` to change the installation prefix or `DEEPW_BIN_DIR` to override only the command directory. Use the same settings for updates. The installer upgrades links from the previous checkout-based installation and refuses to overwrite unrelated commands or extensions.
 
 ## Claude Code
 
@@ -46,6 +60,6 @@ codemap serve /path/to/python-project
 
 Open the printed URL. Standalone mode has no agent history.
 
-For OMP, run `./install.sh --omp` and restart OMP. Use `/graph` or `/graph /path/to/project`. If you already have an `omp-graph` extension, move that directory outside the extension search path first. The installer uses `PI_CODING_AGENT_DIR` or `~/.omp/agent`.
+For OMP, use `/graph` or `/graph /path/to/project` after restarting. The installer places `extensions/omp-graph` under `PI_CODING_AGENT_DIR` or `~/.omp/agent`. If an unrelated extension already occupies that path, move it outside the extension search path before rerunning the installer.
 
 The session URL grants access to local project source and captured changes. Keep it private. Do not copy credentials, session logs or Claude configuration into this repository.
